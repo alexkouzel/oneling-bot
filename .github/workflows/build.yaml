@@ -1,0 +1,29 @@
+name: Build
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test
+
+  build:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env: # main becomes latest, and a tag such as 1.0.0 that version
+      image: ghcr.io/${{ github.repository }}:${{ github.ref_type == 'tag' && github.ref_name || 'latest' }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker login ghcr.io --username ${{ github.actor }} --password ${{ github.token }}
+      - run: docker build --tag $image .
+      - run: docker push $image

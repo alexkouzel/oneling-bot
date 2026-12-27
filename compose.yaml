@@ -1,0 +1,22 @@
+services:
+  database:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready --host localhost --username postgres
+      interval: 1s
+      retries: 60
+
+  bot:
+    build: .
+    env_file: .env
+    network_mode: service:database # both have the same localhost
+    depends_on:
+      database:
+        condition: service_healthy
+
+volumes:
+  database:

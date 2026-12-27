@@ -1,59 +1,49 @@
-# Oneling Bot
+# Oneling
+A Telegram bot that helps you learn a language. It remembers what you want to learn, and tests you when you have time.
 
-Telegram bot for learning vocabulary.
+> **You:** ik ben hunger
+>
+> **Oneling:** **honger hebben**: to be hungry. In Dutch, you "have" hunger: *Ik heb honger*, I'm hungry.
+>
+> **You:** /practice
+>
+> **Oneling:** **1/10** Translate to Dutch: We were hungry after the walk.
 
-> **Status:** the public bot is currently offline. You can still run your own instance, see [Running locally](#running-locally).
+- **Learn:** send it a word, an expression, a grammar rule or anything else, in your own words.
+- **Practise:** `/practice` gives you 10 tasks, new ones each time. The less you remember something, the sooner it comes back.
 
-Send Oneling a word or phrase in the language you're learning. It corrects any mistakes, translates it with examples and a definition, and then reminds you of it at growing intervals, so new words actually stick.
+[Claude](https://platform.claude.com) writes the tasks and judges your answers.
+[FSRS](https://github.com/open-spaced-repetition/py-fsrs) decides what to practise, based on the forgetting curve.
 
-## Features
-
-- **Smart translations:** uses OpenAI (`gpt-4o-mini`) to fix typos and grammar, then gives up to 3 distinct translations, each with an example sentence, plus a definition.
-- **Spaced reminders:** reviews each word after 5 minutes, 30 minutes, 2 hours, 12 hours, and 2 days by default. The intervals are fully customizable.
-- **11 languages:** English, Dutch, German, French, Spanish, Italian, Russian, Ukrainian, Greek, Arabic, and Japanese. Each dictionary pairs a language with English, in either direction.
-
-## Commands
-
-To add a word, just type it in the chat.
-
-| Command              | Description                                 |
-| -------------------- | ------------------------------------------- |
-| `/show_reminders`    | Show all reminders                          |
-| `/clear_reminders`   | Clear all reminders                         |
-| `/show_intervals`    | Show the current reminder intervals         |
-| `/set_intervals`     | Set new intervals, e.g. `/set_intervals 5m 30m 2h 12h 2d` |
-| `/reset_intervals`   | Reset intervals to the defaults             |
-| `/show_dictionary`   | Show the current dictionary                 |
-| `/choose_dictionary` | Choose a new dictionary                     |
-| `/switch_dictionary` | Swap source and destination languages       |
-
-Changing intervals clears existing reminders, since they were scheduled with the old intervals.
-
-## Tech stack
-
-Python 3.12, python-telegram-bot, OpenAI API, Flask (health check endpoint), Docker
-
-## Running locally
-
-**Prerequisites:** Python 3.12+, a Telegram bot token from [@BotFather](https://t.me/BotFather), and an OpenAI API key.
-
-1. Create a `.env` file in the project root:
-   ```bash
-   TOKEN=<your-telegram-bot-token>
-   OPENAI_API_KEY=<your-openai-api-key>
+## Run it
+You need Docker.
+1. Create a bot with [@BotFather](https://t.me/BotFather), and get your ID from [@userinfobot](https://t.me/userinfobot).
+2. Create an API key in the [Claude Console](https://platform.claude.com). You pay for what the bot uses, so set a spending limit there.
+3. Write the settings to a file `.env`:
    ```
-
-2. Install dependencies and start the bot. The optional argument is the port for the health check endpoint (default `80`).
-   ```bash
-   pip install -r requirements.txt
-   python src/main.py 8080
+   TELEGRAM_BOT_TOKEN=...
+   TELEGRAM_USERS=...
+   ANTHROPIC_API_KEY=...
    ```
+4. Start it with `make run`.
 
-Or run it with Docker:
+| Setting | Default | |
+|---|---|---|
+| `TELEGRAM_USERS` | | IDs of who may use it, such as `123,456`. Everyone else is ignored |
+| `LANGUAGE` | `Dutch` | what you learn |
+| `KNOWN_LANGUAGE` | `English` | what you already speak |
+| `TASKS` | `10` | in one practice |
+| `MODEL` | `claude-opus-5-6` | a cheaper one is `claude-haiku-5-5` |
 
-```bash
-docker build -t oneling-bot .
-docker run --env-file .env -p 8080:80 oneling-bot
-```
+## Files
+| `backend/` | For |
+|---|---|
+| `bot.py` | messages and buttons in Telegram |
+| `teacher.py` | what Claude is asked |
+| `memory.py` | what you learn, and when to practise it |
+| `settings.py` | the settings |
 
-Reminders are stored in memory, so they reset when the bot restarts.
+`make test` runs all tests. They need no accounts.
+
+## Versions
+Every push to `main` becomes the image `ghcr.io/alexkouzel/oneling-bot:latest`, and a tag such as `1.0.0` that version.

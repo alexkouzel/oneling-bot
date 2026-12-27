@@ -1,0 +1,19 @@
+services:
+  database:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: pg_isready --host localhost --username postgres
+      interval: 1s
+      retries: 60
+
+  tests:
+    build: ..
+    network_mode: service:database
+    depends_on:
+      database:
+        condition: service_healthy
+    volumes:
+      - .:/tests:ro
+    command: sh -c "pip install --quiet --root-user-action ignore -r /tests/requirements.txt && pytest -p no:cacheprovider /tests"
