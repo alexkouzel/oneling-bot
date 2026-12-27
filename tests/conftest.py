@@ -19,8 +19,8 @@ from telegram.request import HTTPXRequest
 @pytest.fixture(autouse=True)
 def database():
     memory.set_up()
-    with memory.database() as db:
-        db.execute("TRUNCATE items RESTART IDENTITY")
+    yield
+    memory.Base.metadata.drop_all(memory.engine)
 
 
 class Claude:

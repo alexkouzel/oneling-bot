@@ -1,83 +1,71 @@
 """What each user learns, and when to practise it. The only file that uses the database."""
-from dataclasses import dataclass
-
-import psycopg
 from fsrs import Card, Rating, Scheduler
-from psycopg.rows import class_row
+from sqlalchemy import BigInteger, UniqueConstraint, create_engine, delete, select, update
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from settings import LANGUAGE
 
 GRADES = {"forgot": Rating.Again, "hard": Rating.Hard, "good": Rating.Good, "easy": Rating.Easy}
 
-
-@dataclass
-class Item:
-    id: int
-    name: str
-    explanation: str
-    last_task: str
-    card: Card  # where it is on the forgetting curve
-
-    def __post_init__(self):
-        self.card = Card.from_dict(self.card)
+engine = create_engine("postgresql+psycopg://postgres:postgres@localhost", pool_pre_ping=True)
+database = sessionmaker(engine, expire_on_commit=False)
 
 
-def database():
-    return psycopg.connect("host=localhost user=postgres password=postgres", row_factory=class_row(Item))
+class Base(DeclarativeBase):
+    pass
+
+
+class Item(Base):
+    __tablename__ = "items"
+    __table_args__ = (UniqueConstraint("user_id", "language", "name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger)
+    language: Mapped[str]
+    name: Mapped[str]
+    explanation: Mapped[str]
+    last_task: Mapped[str] = mapped_column(default="")
+    card: Mapped[dict] = mapped_column(JSONB)  # where it is on the forgetting curve
 
 
 def set_up():
-    with database() as db:
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS items (
-                id serial PRIMARY KEY,
-                user_id bigint NOT NULL,
-                language text NOT NULL,
-                name text NOT NULL,
-                explanation text NOT NULL,
-                last_task text NOT NULL DEFAULT '',
-                card jsonb NOT NULL,
-                UNIQUE (user_id, language, name)
-            )""")
+    Base.metadata.create_all(engine)
 
 
 def save(user, name, explanation):
-    """Something that is already saved stays as it is."""
-    with database() as db:
-        db.execute(
-            "INSERT INTO items (user_id, language, name, explanation, card) VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
-            [user, LANGUAGE, name, explanation, Card().to_json()],
-        )
-        return db.execute(
-            "SELECT id, name, explanation, last_task, card FROM items WHERE user_id = %s AND language = %s AND name = %s",
-            [user, LANGUAGE, name],
-        ).fetchone()
+    """An item that is already saved stays as it is."""
+    with database.begin() as db:
+        item = db.scalar(select(Item).filter_by(user_id=user, language=LANGUAGE, name=name))
+        if not item:
+            item = Item(user_id=user, language=LANGUAGE, name=name, explanation=explanation, card=Card().to_dict())
+            db.add(item)
+    return item
 
 
 def to_practise(user, count):
     with database() as db:
-        items = db.execute(
-            "SELECT id, name, explanation, last_task, card FROM items WHERE user_id = %s AND language = %s", [user, LANGUAGE]
-        ).fetchall()
-    return sorted(items, key=lambda item: item.card.due)[:count]
+        items = select(Item).filter_by(user_id=user, language=LANGUAGE)
+        return db.scalars(items.order_by(Item.card["due"].astext).limit(count)).all()
 
 
 def grade(user, item, grade, task):
     """Always starts from the card in item, so grading it again replaces the first grade."""
-    card, _ = Scheduler().review_card(item.card, GRADES[grade])
-    with database() as db:
-        db.execute("UPDATE items SET card = %s, last_task = %s WHERE id = %s AND user_id = %s", [card.to_json(), task, item.id, user])
+    card, _ = Scheduler().review_card(Card.from_dict(item.card), GRADES[grade])
+    with database.begin() as db:
+        db.execute(update(Item).filter_by(id=item.id, user_id=user).values(card=card.to_dict(), last_task=task))
 
 
 def forget(user, item_id):
-    with database() as db:
-        db.execute("DELETE FROM items WHERE id = %s AND user_id = %s", [item_id, user])
+    with database.begin() as db:
+        db.execute(delete(Item).filter_by(id=item_id, user_id=user))
 
 
 def broken():
     try:
         with database() as db:
-            db.execute("SELECT id FROM items LIMIT 1")
-    except psycopg.Error:
+            db.scalar(select(Item.id).limit(1))
+    except SQLAlchemyError:
         return True
     return False

@@ -111,7 +111,7 @@ async def write_tasks(items):
             "id": item.id,
             "name": item.name,
             "explanation": item.explanation,
-            "remembered_days": round(item.card.stability or 0),
+            "remembered_days": round(item.card["stability"] or 0),
             "last_task": item.last_task,
         }
         for item in items

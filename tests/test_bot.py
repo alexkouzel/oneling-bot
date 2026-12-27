@@ -31,9 +31,9 @@ async def test_sending_it_again_keeps_the_progress(chat, claude):
     me = chat()
     await me.write("gezellig")
     memory.grade(1, memory.to_practise(1, 1)[0], "easy", "")
-    before = memory.to_practise(1, 1)
+    before = memory.to_practise(1, 1)[0].card
     await me.write("gezellig")
-    assert memory.to_practise(1, 100) == before
+    assert [item.card for item in memory.to_practise(1, 100)] == [before]
 
 
 @runs
@@ -98,7 +98,7 @@ async def test_i_was_right_replaces_the_grade(chat, claude):
     await me.write("good answer")
     await me.press("I was right")
     a, b = sorted(memory.to_practise(1, 2), key=lambda item: item.name)
-    assert a.card.stability == b.card.stability > wrong.stability
+    assert a.card["stability"] == b.card["stability"] > wrong["stability"]
 
 
 @runs
