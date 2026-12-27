@@ -20,7 +20,7 @@ from telegram.request import HTTPXRequest
 def database():
     memory.set_up()
     with memory.database() as db:
-        db.execute("TRUNCATE things RESTART IDENTITY")
+        db.execute("TRUNCATE items RESTART IDENTITY")
 
 
 class Claude:
@@ -35,13 +35,13 @@ class Claude:
             raise anthropic.APIConnectionError(request=None)
         message = messages[0]["content"]
         self.asked.append(message)
-        if output_format is teacher.Things:
+        if output_format is teacher.Items:
             names = [name for name in message.split(", ") if name != "hello"]
-            answer = teacher.Things(things=[teacher.Thing(name=name, explanation=f"about <{name}>") for name in names])
+            answer = teacher.Items(items=[teacher.Item(name=name, explanation=f"about <{name}>") for name in names])
         elif output_format is teacher.Tasks:
             answer = teacher.Tasks(tasks=[
-                teacher.Task(id=thing["id"], task=f"task for {thing['name']}", solution=f"solution for {thing['name']}")
-                for thing in json.loads(message)
+                teacher.Task(id=item["id"], task=f"task for {item['name']}", solution=f"solution for {item['name']}")
+                for item in json.loads(message)
             ])
         else:
             answer = teacher.Judgement(grade=json.loads(message)["answer"].split()[0], feedback="feedback")

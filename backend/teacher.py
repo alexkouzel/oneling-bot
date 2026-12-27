@@ -16,7 +16,7 @@ Explain in {KNOWN_LANGUAGE}. Be brief and friendly, and write plain text without
 
 UNDERSTAND = f"""
 You get a message about what they want to learn: a word, an expression, a grammar rule or anything else about {LANGUAGE}.
-Usually that is one thing. Return several only if they clearly are separate, such as a list of words.
+Usually that is one item. Return several only if they clearly are separate, such as a list of words.
 If there is nothing to learn in it, return none.
 
 name: what it is called, short. Write words and expressions in {LANGUAGE}, without mistakes and as in a dictionary,
@@ -26,9 +26,9 @@ If the message had a mistake, also say what was wrong.
 """
 
 WRITE_TASKS = f"""
-Write one task for each thing you get. They answer it by typing one or two sentences at most.
+Write one task for each item you get. They answer it by typing one or two sentences at most.
 
-Choose a kind of task that fits the thing:
+Choose a kind of task that fits the item:
 - a word: translate it in a sentence, translate a sentence into {LANGUAGE}, write a sentence with it
 - an expression: say what it means, fill in what is missing, use it in a situation
 - a grammar rule: join two sentences, correct a mistake, translate a sentence that needs the rule
@@ -37,13 +37,13 @@ remembered_days says how well they know it. Below 3, let them recognise or compl
 Take another kind of task and other sentences than in last_task.
 A task has only one thing to do, contains everything needed to answer it, and doesn't give the answer away.
 
-id: the id of the thing
+id: the id of the item
 task: what they read
 solution: a right answer, and why in a few words if it isn't obvious
 """
 
 JUDGE = f"""
-Judge how well they remember the thing they practise, from their answer to a task. The solution is only one of the right answers.
+Judge how well they remember the item they practise, from their answer to a task. The solution is only one of the right answers.
 
 grade:
 - forgot: they don't know it
@@ -57,13 +57,13 @@ If all is right, a few words are enough.
 """
 
 
-class Thing(BaseModel):
+class Item(BaseModel):
     name: str
     explanation: str
 
 
-class Things(BaseModel):
-    things: list[Thing]
+class Items(BaseModel):
+    items: list[Item]
 
 
 class Task(BaseModel):
@@ -101,25 +101,25 @@ async def ask(instructions, message, answer):
 
 
 async def understand(message):
-    return (await ask(UNDERSTAND, message, Things)).things
+    return (await ask(UNDERSTAND, message, Items)).items
 
 
-async def write_tasks(things):
-    """Returns pairs of a thing and its task."""
+async def write_tasks(items):
+    """Returns pairs of an item and its task."""
     message = json.dumps([
         {
-            "id": thing.id,
-            "name": thing.name,
-            "explanation": thing.explanation,
-            "remembered_days": round(thing.card.stability or 0),
-            "last_task": thing.last_task,
+            "id": item.id,
+            "name": item.name,
+            "explanation": item.explanation,
+            "remembered_days": round(item.card.stability or 0),
+            "last_task": item.last_task,
         }
-        for thing in things
+        for item in items
     ], ensure_ascii=False)
     tasks = {task.id: task for task in (await ask(WRITE_TASKS, message, Tasks)).tasks}
-    return [(thing, tasks[thing.id]) for thing in things if thing.id in tasks]
+    return [(item, tasks[item.id]) for item in items if item.id in tasks]
 
 
-async def judge(thing, task, answer):
-    message = {"practises": thing.name, "explanation": thing.explanation, "task": task.task, "solution": task.solution, "answer": answer}
+async def judge(item, task, answer):
+    message = {"practises": item.name, "explanation": item.explanation, "task": task.task, "solution": task.solution, "answer": answer}
     return await ask(JUDGE, json.dumps(message, ensure_ascii=False), Judgement)

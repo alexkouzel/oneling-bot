@@ -15,7 +15,7 @@ def runs(test):
 
 
 def names(user=1):
-    return [thing.name for thing in memory.to_practise(user, 100)]
+    return [item.name for item in memory.to_practise(user, 100)]
 
 
 @runs
@@ -62,7 +62,7 @@ async def test_strangers_are_ignored(chat, claude):
 
 
 @runs
-async def test_users_only_touch_their_own_things(chat, claude):
+async def test_users_only_touch_their_own_items(chat, claude):
     me, friend = chat(), chat(user=2)
     await me.write("gezellig")
     await friend.press("Forget it", me.messages[0])
@@ -97,7 +97,7 @@ async def test_i_was_right_replaces_the_grade(chat, claude):
     wrong = memory.to_practise(1, 2)[1].card
     await me.write("good answer")
     await me.press("I was right")
-    a, b = sorted(memory.to_practise(1, 2), key=lambda thing: thing.name)
+    a, b = sorted(memory.to_practise(1, 2), key=lambda item: item.name)
     assert a.card.stability == b.card.stability > wrong.stability
 
 

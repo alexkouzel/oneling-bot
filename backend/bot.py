@@ -21,7 +21,7 @@ ICONS = {"forgot": "❌", "hard": "🟡", "good": "✅", "easy": "✅"}
 
 @dataclass
 class Practice:
-    tasks: list  # pairs of a thing and its task
+    tasks: list  # pairs of an item and its task
     number: int = 0
     message: Message = None  # the current task
     asked: float = 0
@@ -31,9 +31,9 @@ def buttons(**names):
     return InlineKeyboardMarkup([[InlineKeyboardButton(name, callback_data=data) for data, name in names.items()]])
 
 
-def result_buttons(thing, right=True):
-    names = {f"forget_{thing.id}": "Forget it"}
-    return buttons(**names if right else {f"right_{thing.id}": "I was right"} | names)
+def result_buttons(item, right=True):
+    names = {f"forget_{item.id}": "Forget it"}
+    return buttons(**names if right else {f"right_{item.id}": "I was right"} | names)
 
 
 async def send(update, text, reply_markup=None):
@@ -58,22 +58,22 @@ async def learn_or_answer(update, context):
 
 async def learn(update):
     await update.effective_chat.send_action(ChatAction.TYPING)
-    things = await teacher.understand(update.message.text)
-    for thing in things:
-        saved = memory.save(update.effective_user.id, thing.name, thing.explanation)
+    items = await teacher.understand(update.message.text)
+    for item in items:
+        saved = memory.save(update.effective_user.id, item.name, item.explanation)
         await send(update, f"<b>{escape(saved.name)}</b>\n{escape(saved.explanation)}", result_buttons(saved))
-    if not things:
+    if not items:
         await send(update, "I found nothing to learn in this. Can you say it differently?")
 
 
 async def practise(update, context):
     await end_practice(context)
-    things = memory.to_practise(update.effective_user.id, TASKS)
-    if not things:
+    items = memory.to_practise(update.effective_user.id, TASKS)
+    if not items:
         await send(update, "Nothing to practise yet. Send me something you want to learn.")
         return
     await send(update, "One moment, I'm writing your tasks.")
-    context.user_data["practice"] = Practice(await teacher.write_tasks(things))
+    context.user_data["practice"] = Practice(await teacher.write_tasks(items))
     context.user_data["graded"] = {}
     await show_task(update, context)
 
@@ -92,20 +92,20 @@ async def show_task(update, context):
 
 async def answer(update, practice, context):
     await update.effective_chat.send_action(ChatAction.TYPING)
-    thing, task = practice.tasks[practice.number]
-    judgement = await teacher.judge(thing, task, update.message.text)
+    item, task = practice.tasks[practice.number]
+    judgement = await teacher.judge(item, task, update.message.text)
     await show_result(update, context, judgement.grade, judgement.feedback)
 
 
 async def show_result(update, context, grade, feedback):
     practice = context.user_data["practice"]
-    thing, task = practice.tasks[practice.number]
-    memory.grade(update.effective_user.id, thing, grade, task.task)
-    context.user_data["graded"][thing.id] = thing, task
+    item, task = practice.tasks[practice.number]
+    memory.grade(update.effective_user.id, item, grade, task.task)
+    context.user_data["graded"][item.id] = item, task
     await remove_buttons(practice)
     # I was right makes no sense after I don't know
     right = grade in ("good", "easy") or not update.message
-    await send(update, f"{ICONS[grade]} {escape(feedback)}", result_buttons(thing, right))
+    await send(update, f"{ICONS[grade]} {escape(feedback)}", result_buttons(item, right))
     practice.number += 1
     await show_task(update, context)
 
@@ -119,21 +119,21 @@ async def end_practice(context):
 async def press(update, context):
     with suppress(BadRequest):  # too late to answer it, but not to do it
         await update.callback_query.answer()
-    action, _, thing_id = update.callback_query.data.partition("_")
+    action, _, item_id = update.callback_query.data.partition("_")
     if action == "forget":
-        memory.forget(update.effective_user.id, int(thing_id))
+        memory.forget(update.effective_user.id, int(item_id))
         await edit(update, context, "Forgotten.")
     elif action == "right":
-        await was_right(update, context, int(thing_id))
+        await was_right(update, context, int(item_id))
     else:
         await press_task(update, context, action)
 
 
-async def was_right(update, context, thing_id):
-    if thing_id in context.user_data.get("graded", {}):
-        thing, task = context.user_data["graded"].pop(thing_id)
-        memory.grade(update.effective_user.id, thing, "good", task.task)
-        await edit(update, context, "✅ You were right.", result_buttons(thing))
+async def was_right(update, context, item_id):
+    if item_id in context.user_data.get("graded", {}):
+        item, task = context.user_data["graded"].pop(item_id)
+        memory.grade(update.effective_user.id, item, "good", task.task)
+        await edit(update, context, "✅ You were right.", result_buttons(item))
 
 
 async def press_task(update, context, action):
