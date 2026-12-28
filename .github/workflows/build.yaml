@@ -21,10 +21,9 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     env: # main becomes latest, a tag such as 1.0.0 that version, and the branch test runs as test-bot in my homelab
-      image: ghcr.io/${{ github.ref_name == 'test' && format('{0}/test-bot', github.repository_owner) || github.repository }}
-      version: ${{ github.ref_type == 'tag' && github.ref_name || 'latest' }}
+      image: ghcr.io/${{ github.repository }}:${{ github.ref_name == 'main' && 'latest' || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
       - run: docker login ghcr.io --username ${{ github.actor }} --password ${{ github.token }}
-      - run: docker build --tag $image:$version .
-      - run: docker push $image:$version
+      - run: docker build --tag $image .
+      - run: docker push $image
