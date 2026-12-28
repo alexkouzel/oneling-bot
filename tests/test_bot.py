@@ -2,6 +2,8 @@ import asyncio
 import json
 from functools import wraps
 
+import httpcore
+
 import bot
 import memory
 import teacher
@@ -187,3 +189,19 @@ async def test_the_next_task_knows_the_last_one(chat, claude):
     first, second = [json.loads(message)[0] for message in claude.asked if message.startswith("[")]
     assert (first["last_task"], first["remembered_days"]) == ("", 0)
     assert second["last_task"] == "task for a" and second["remembered_days"] > 0
+
+
+@runs
+async def test_tries_again_if_telegram_is_unreachable(monkeypatch):
+    tries = []
+
+    async def connect(*_, **__):
+        tries.append(1)
+        if len(tries) < 3:
+            raise httpcore.ConnectError()
+        return httpcore.AsyncMockStream([b'HTTP/1.1 200 OK\r\nContent-Length: 25\r\n\r\n{"ok":true,"result":true}'])
+
+    monkeypatch.setattr("httpcore._backends.auto.AutoBackend.connect_tcp", connect)
+    async with bot.create().bot.request as request:
+        assert await request.post("https://api.telegram.org/test") is True
+    assert len(tries) == 3

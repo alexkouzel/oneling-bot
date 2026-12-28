@@ -4,11 +4,13 @@ from contextlib import suppress
 from dataclasses import dataclass
 from html import escape
 
+from httpx import AsyncHTTPTransport
 from prometheus_client import Gauge, start_http_server
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Message
 from telegram.constants import ChatAction
 from telegram.error import BadRequest
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, MessageHandler, filters
+from telegram.request import HTTPXRequest
 
 import memory
 import teacher
@@ -171,7 +173,8 @@ async def add_menu(app):
 
 def create():
     users = filters.User(TELEGRAM_USERS)  # the bot ignores everyone else
-    app = Application.builder().token(TELEGRAM_BOT_TOKEN).post_init(add_menu).build()
+    request = HTTPXRequest(httpx_kwargs={"transport": AsyncHTTPTransport(retries=3)})  # if it can't connect
+    app = Application.builder().token(TELEGRAM_BOT_TOKEN).request(request).post_init(add_menu).build()
     app.add_handler(CommandHandler("start", start, users))
     app.add_handler(CommandHandler("practice", practise, users & filters.UpdateType.MESSAGE))
     app.add_handler(MessageHandler(users & filters.UpdateType.MESSAGE & filters.TEXT & ~filters.COMMAND, learn_or_answer))
