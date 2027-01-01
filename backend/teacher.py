@@ -31,6 +31,8 @@ You get the names of what they already have. Suggest nothing that is the same or
 ITEMS = f"""
 name: what it is called, short. Write words and expressions in {LANGUAGE}, without mistakes and as in a dictionary,
 even if the message is in {KNOWN_LANGUAGE}.
+meanings: usually one. Only if it has clearly different meanings or uses that are all common, one for each, at most three.
+Leave out uncommon ones, and don't split one meaning into similar translations.
 meaning: its translation in {KNOWN_LANGUAGE}, only a few words. For a grammar rule, what to do, in one short sentence in {KNOWN_LANGUAGE}.
 example: a short sentence in {LANGUAGE}
 example_translation: the same in {KNOWN_LANGUAGE}
@@ -61,7 +63,7 @@ translate a sentence worth reading, correct a mistake in it, or say if a stateme
 Such a statement is sometimes false, but always believable.
 Use different kinds in one practice, and another kind and topic than in last_task.
 
-To answer, they have to understand or use the item.
+To answer, they have to understand or use the item. If it has several meanings, use one, and another than in last_task.
 Keep it short: one or two short sentences together, without an introduction. Only one thing to do, and clear what it is.
 Use {KNOWN_LANGUAGE} only for a sentence to translate into {LANGUAGE}.
 They must not need to know anything about the topic. Don't give the answer away. Stay neutral in politics.
@@ -93,16 +95,25 @@ Don't ask for an answer. Empty if they said nothing of their own, such as in a t
 """
 
 
-class Item(BaseModel):
-    name: str
+class Meaning(BaseModel):
     meaning: str
     example: str
     example_translation: str
+
+
+class Item(BaseModel):
+    name: str
+    meanings: list[Meaning]
     note: str
 
     @property
     def explanation(self):
-        return "\n\n".join(part for part in [self.meaning, f"{self.example}\n{self.example_translation}", self.note] if part)
+        if len(self.meanings) == 1:
+            only = self.meanings[0]
+            parts = [only.meaning, f"{only.example}\n{only.example_translation}"]
+        else:
+            parts = [f"{number}. {one.meaning}\n{one.example}\n{one.example_translation}" for number, one in enumerate(self.meanings, 1)]
+        return "\n\n".join(part for part in [*parts, self.note] if part)
 
 
 class Items(BaseModel):

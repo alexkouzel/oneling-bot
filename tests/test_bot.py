@@ -29,6 +29,16 @@ async def test_what_i_send_is_saved(chat, claude):
     assert me.texts == [f"<b>{name}</b>\n&lt;{name}&gt;\n\nJa.\nYes." for name in ["gezellig", "omdat"]]
 
 
+def test_several_meanings():
+    meanings = [
+        teacher.Meaning(meaning="couch", example="Ik zit op de bank.", example_translation="I'm on the couch."),
+        teacher.Meaning(meaning="bank", example="De bank is dicht.", example_translation="The bank is closed."),
+    ]
+    assert teacher.Item(name="de bank", meanings=meanings, note="Let op.").explanation == (
+        "1. couch\nIk zit op de bank.\nI'm on the couch.\n\n2. bank\nDe bank is dicht.\nThe bank is closed.\n\nLet op."
+    )
+
+
 @runs
 async def test_suggest(chat, claude):
     me = chat()

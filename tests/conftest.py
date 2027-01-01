@@ -39,7 +39,10 @@ class Claude:
             names = [name for name in message.split(", ") if name != "hello"]
             if teacher.SUGGEST in system:
                 names = ["gezellig", "omdat", "fiets"]
-            answer = teacher.Items(items=[teacher.Item(name=name, meaning=f"<{name}>", example="Ja.", example_translation="Yes.", note="") for name in names])
+            answer = teacher.Items(items=[
+                teacher.Item(name=name, meanings=[teacher.Meaning(meaning=f"<{name}>", example="Ja.", example_translation="Yes.")], note="")
+                for name in names
+            ])
         elif output_format is teacher.Tasks:
             answer = teacher.Tasks(tasks=[
                 teacher.Task(id=item["id"], ideas=[], task=f"task for {item['name']}", solution=f"solution for {item['name']}", reason="")
@@ -47,7 +50,10 @@ class Claude:
             ])
         else:
             grade = json.loads(message)["answer"].split()[0]
-            answer = teacher.Judgement(grade=grade, right_answer="" if grade == "good" else "answer", feedback="feedback", reaction="reaction" if grade == "good" else "")
+            good = grade == "good"
+            answer = teacher.Judgement(
+                grade=grade, right_answer="" if good else "answer", feedback="feedback", reaction="reaction" if good else "",
+            )
         return type("Response", (), {"stop_reason": "end_turn", "parsed_output": answer})
 
 
