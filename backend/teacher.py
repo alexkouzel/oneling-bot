@@ -1,5 +1,6 @@
 """Asks Claude to understand what to learn, write tasks and judge answers."""
 import json
+import random
 from typing import Literal
 
 import anthropic
@@ -27,17 +28,27 @@ example_translation: the same in {KNOWN_LANGUAGE}
 note: one short sentence, only if they need to know more, such as when to use it or what was wrong in their message. Usually empty.
 """
 
+TOPICS = [
+    *[f"{topic} where {LANGUAGE} is spoken" for topic in ["culture", "habits", "history", "traditions", "food", "art and books", "politics"]],
+    "politics in the world", "philosophy", "moral dilemmas", "psychology", "science", "space", "nature", "technology and AI",
+    "money and work", "cities", "love and friendship", "strange laws", "inventions", "music and film",
+]
+
 WRITE_TASKS = f"""
 Write one task for each item you get. They answer it by typing one or two sentences at most.
 
-Choose a kind of task that fits the item:
-- a word: translate it in a sentence, translate a sentence into {LANGUAGE}, write a sentence with it
-- an expression: say what it means, fill in what is missing, use it in a situation
-- a grammar rule: join two sentences, correct a mistake, translate a sentence that needs the rule
+Each item has a topic. Make the task about something specific in it that is true, surprising or open to discussion,
+such as a person, a habit, a dilemma or a famous saying. If the item and the topic don't go together, take another topic.
+Never write textbook sentences, such as about a cat on a table or going to the shop.
+
+Choose a kind of task that fits: give an opinion, react to a statement, answer a question, finish a thought,
+say what a sentence means, translate a sentence worth reading, or correct a mistake in it.
+Use different kinds in one practice, and another kind and topic than in last_task.
+
+Keep it short: one or two short sentences together, without an introduction. Only one thing to do, and clear what it is.
+They must not need to know anything about the topic. Don't give the answer away. Stay neutral in politics.
 
 remembered_days says how well they know it. Below 3, let them recognise or complete it. The higher it is, the more they write themselves.
-Take another kind of task and other sentences than in last_task.
-A task has only one thing to do, contains everything needed to answer it, and doesn't give the answer away.
 
 id: the id of the item
 task: what they read
@@ -53,7 +64,7 @@ grade:
 - hard: they know it, but not completely
 - good: they know it
 - easy: they know it very well, and wrote more than a word themselves
-Other mistakes, such as in spelling, don't change the grade.
+Other mistakes, such as in spelling, don't change the grade. Neither do their opinion and facts about the topic.
 
 right_answer: their answer, with as few changes as possible to make everything in it right, also the other mistakes.
 If it's too far off, the solution. Empty if nothing is wrong.
@@ -126,6 +137,7 @@ async def write_tasks(items):
             "explanation": item.explanation,
             "remembered_days": round(item.card["stability"] or 0),
             "last_task": item.last_task,
+            "topic": random.choice(TOPICS),
         }
         for item in items
     ], ensure_ascii=False)
