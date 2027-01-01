@@ -232,6 +232,14 @@ async def test_one_task_has_no_number(chat, claude):
 
 
 @runs
+async def test_translation_of_a_task_is_hidden(chat, claude):
+    me = chat()
+    await me.write("gezellig")
+    await me.write("/practice")
+    assert me.texts[-1] == "task for gezellig\n<tg-spoiler>&lt;English&gt;</tg-spoiler>"
+
+
+@runs
 async def test_no_delete_while_practicing(chat, claude):
     me = chat()
     await me.write("a, b")

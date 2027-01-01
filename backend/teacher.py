@@ -73,6 +73,8 @@ remembered_days says how well they know it. Below 3, let them recognise or compl
 id: the id of the item
 ideas: the three ideas, a few words each
 task: what they read
+translation: the task in {KNOWN_LANGUAGE}, but with the item still in {LANGUAGE}, so it doesn't give away what it means.
+Empty if it would give the answer away, or if the task is mostly in {KNOWN_LANGUAGE}.
 solution: a right answer, without anything else
 reason: why, in one short sentence. For a statement, what is really true. Empty if it's obvious.
 """
@@ -124,6 +126,7 @@ class Task(BaseModel):
     id: int
     ideas: list[str]
     task: str
+    translation: str
     solution: str
     reason: str
 

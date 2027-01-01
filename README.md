@@ -19,6 +19,7 @@ A Telegram bot that helps you learn a language. It remembers what you want to le
 - **Learn:** send it a word, an expression, a grammar rule or anything else, in your own words.
 - **No idea?** `/suggest` gives you five new things at your level.
 - **Practice:** `/practice` gives you 10 tasks, new ones each time. The less you remember something, the sooner it comes back.
+  If you don't understand a task, tap the hidden text below it for a translation.
 - **Delete:** with the button below it, also if you send it again later. You can undo it.
 
 [Claude](https://platform.claude.com) writes the tasks and judges your answers.

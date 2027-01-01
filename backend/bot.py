@@ -113,7 +113,8 @@ async def practise(update, context):
 def task_text(practice):
     _, task = practice.tasks[practice.number]
     number = f"<b>{practice.number + 1} of {len(practice.tasks)}</b>\n" if len(practice.tasks) > 1 else ""
-    return number + escape(task.task)
+    translation = f"\n<tg-spoiler>{escape(task.translation)}</tg-spoiler>" if task.translation else ""  # hidden until tapped
+    return number + escape(task.task) + translation
 
 
 async def show_task(update, context):
