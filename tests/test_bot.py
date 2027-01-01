@@ -3,6 +3,7 @@ import json
 from functools import wraps
 
 import httpcore
+from sqlalchemy import text
 
 import bot
 import memory
@@ -25,7 +26,7 @@ async def test_what_i_send_is_saved(chat, claude):
     me = chat()
     await me.write("gezellig, omdat")
     assert names() == ["gezellig", "omdat"]
-    assert me.texts == ["<b>gezellig</b>\nabout &lt;gezellig&gt;", "<b>omdat</b>\nabout &lt;omdat&gt;"]
+    assert me.texts == [f"<b>{name}</b>\n&lt;{name}&gt;\n\nJa.\nYes." for name in ["gezellig", "omdat"]]
 
 
 @runs
@@ -47,12 +48,38 @@ async def test_nothing_to_learn_is_not_saved(chat, claude):
 
 
 @runs
-async def test_forget(chat, claude):
+async def test_delete_and_undo(chat, claude):
     me = chat()
     await me.write("gezellig, omdat")
-    await me.press("Forget it", me.messages[0])
+    memory.grade(1, memory.to_practise(1, 1)[0], "easy", "")
+    before = me.texts[0], sorted(str(item.card) for item in memory.to_practise(1, 2))
+    await me.press("Delete", me.messages[0])
     assert names() == ["omdat"]
-    assert me.texts[0] == "Forgotten."
+    assert me.texts[0].startswith("<b>gezellig</b> was deleted.")
+    await me.press("Undo")
+    assert (me.texts[0], sorted(str(item.card) for item in memory.to_practise(1, 2))) == before
+    await me.press("Delete", me.messages[0])
+    assert names() == ["omdat"]
+
+
+@runs
+async def test_sending_something_deleted_brings_it_back(chat, claude):
+    me = chat()
+    await me.write("gezellig")
+    await me.press("Delete")
+    await me.write("gezellig")
+    assert names() == ["gezellig"] and "Delete" in me.buttons(me.messages[-1])
+
+
+@runs
+async def test_a_database_from_before_undo(chat, claude):
+    me = chat()
+    await me.write("gezellig")
+    with memory.engine.begin() as db:
+        db.execute(text("ALTER TABLE items DROP COLUMN deleted"))
+    memory.set_up()
+    memory.set_up()
+    assert names() == ["gezellig"]
 
 
 @runs
@@ -67,10 +94,13 @@ async def test_strangers_are_ignored(chat, claude):
 async def test_users_only_touch_their_own_items(chat, claude):
     me, friend = chat(), chat(user=2)
     await me.write("gezellig")
-    await friend.press("Forget it", me.messages[0])
+    message = dict(me.messages[0])
+    for button in "Delete", "Undo":
+        await friend.press(button, {**message, "reply_markup": {"inline_keyboard": [[{"text": button, "callback_data": f"{button.lower()}_1"}]]}})
+        assert me.messages[0] == message
     await friend.write("/practice")
     assert names() == ["gezellig"]
-    assert "Nothing to practise" in friend.texts[-1]
+    assert "Nothing to practice" in friend.texts[-1]
 
 
 @runs
@@ -78,14 +108,18 @@ async def test_practice(chat, claude):
     me = chat()
     await me.write("a, b, c, d")
     await me.write("/practice")
-    assert me.texts[-1] == "<b>1/3</b>\ntask for a"
+    assert not any("One moment" in text for text in me.texts)
+    assert me.texts[-1] == "<b>1 of 3</b>\ntask for a"
     await me.write("good answer")
-    assert me.texts[-2:] == ["✅ feedback", "<b>2/3</b>\ntask for b"]
+    assert me.texts[-2:] == ["✅ feedback", "<b>2 of 3</b>\ntask for b"]
     await me.press("I don't know")
-    assert me.texts[-2:] == ["❌ solution for b", "<b>3/3</b>\ntask for c"]
+    assert me.texts[-2:] == ["❌ <b>solution for b</b>", "<b>3 of 3</b>\ntask for c"]
     await me.write("hard answer")
-    assert me.texts[-1] == "That's all for now. Well done!"
-    assert names() == ["d", "b", "c", "a"]  # the new one first, then what I knew least
+    assert me.texts[-2] == "🟡 <b>answer</b>\nfeedback"
+    assert me.texts[-1].startswith("Done: 1 of 3 right.")
+    await me.press("I was right")
+    assert me.texts[-1].startswith("Done: 2 of 3 right.")
+    assert names()[:2] == ["d", "b"]  # the new one first, then what I knew least
     await me.write("e")
     assert "e" in names()
 
@@ -119,7 +153,8 @@ async def test_stop(chat, claude):
     await me.write("a, b")
     await me.write("/practice")
     await me.write("good answer")
-    await me.press("Stop here")
+    await me.press("Stop")
+    assert me.texts[-1].startswith("Done: 1 of 1 right.")
     await me.write("c")
     assert names() == ["b", "c", "a"]
 
@@ -132,18 +167,44 @@ async def test_old_buttons_do_nothing(chat, claude):
     first = json.loads(json.dumps(me.messages[-1]))
     await me.press("I don't know", first)
     await me.press("I don't know", first)
-    assert me.texts[-1] == "<b>2/3</b>\ntask for b"
+    assert me.texts[-1] == "<b>2 of 3</b>\ntask for b"
     assert "I don't know" not in me.buttons(me.telegram.messages[first["message_id"]])
 
 
 @runs
-async def test_after_an_hour_a_message_is_something_new(chat, claude, monkeypatch):
+async def test_practice_ends_after_an_hour(chat, claude, monkeypatch):
+    monkeypatch.setattr(bot, "PAUSE", 1)
+    me = chat()
+    await me.app.job_queue.start()
+    await me.write("a, b")
+    await me.write("/practice")
+    await asyncio.sleep(0.6)
+    await me.write("good answer")
+    await asyncio.sleep(0.6)
+    assert me.texts[-1] == "<b>2 of 2</b>\ntask for b"  # the hour starts again with each answer
+    await asyncio.sleep(0.6)
+    assert me.texts[-1].endswith("<i>Practice ended.</i>") and not me.buttons(me.messages[-1])
+    await me.write("c")
+    assert "c" in names()
+
+
+@runs
+async def test_one_task_has_no_number(chat, claude):
     me = chat()
     await me.write("a")
     await me.write("/practice")
-    monkeypatch.setattr(bot, "PAUSE", 0)
-    await me.write("b")
-    assert "b" in names()
+    assert me.texts[-1] == "task for a"
+    await me.press("Stop")
+    assert me.texts[-1].startswith("Send me something new")
+
+
+@runs
+async def test_no_delete_while_practicing(chat, claude):
+    me = chat()
+    await me.write("a, b")
+    await me.write("/practice")
+    await me.write("hard answer")
+    assert me.buttons(me.messages[-2]).keys() == {"I was right"}
 
 
 @runs
@@ -153,7 +214,7 @@ async def test_corrected_messages_are_ignored(chat, claude):
     await me.write("/practice")
     await me.write("good answer")
     await me.correct("forgot answer")
-    assert me.texts[-1] == "<b>2/2</b>\ntask for b"
+    assert me.texts[-1] == "<b>2 of 2</b>\ntask for b"
 
 
 @runs
@@ -163,7 +224,7 @@ async def test_practice_goes_on_if_a_task_was_deleted(chat, claude):
     await me.write("/practice")
     me.telegram.messages.clear()
     await me.write("good answer")
-    assert me.texts[-1] == "<b>2/2</b>\ntask for b"
+    assert me.texts[-1] == "<b>2 of 2</b>\ntask for b"
 
 
 @runs
@@ -176,7 +237,7 @@ async def test_an_answer_can_be_sent_again_if_claude_fails(chat, claude):
     assert "try again" in me.texts[-1] and teacher.failed
     claude.down = False
     await me.write("good answer")
-    assert "Well done" in me.texts[-1] and not teacher.failed
+    assert "Done: 1 of 1" in me.texts[-1] and not teacher.failed
 
 
 @runs

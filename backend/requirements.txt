@@ -2,5 +2,5 @@ anthropic==2.25.0
 fsrs==6.3.4
 prometheus-client==0.27.0
 psycopg[binary]==3.3.11
-python-telegram-bot==22.8
+python-telegram-bot[job-queue]==22.8
 sqlalchemy==2.1.10

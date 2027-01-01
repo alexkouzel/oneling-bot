@@ -3,14 +3,22 @@ A Telegram bot that helps you learn a language. It remembers what you want to le
 
 > **You:** ik ben hunger
 >
-> **Oneling:** **honger hebben**: to be hungry. In Dutch, you "have" hunger: *Ik heb honger*, I'm hungry.
+> **Oneling:** **honger hebben**<br>
+> to be hungry
+>
+> Ik heb honger.<br>
+> I'm hungry.
+>
+> In Dutch, you "have" hunger.
 >
 > **You:** /practice
 >
-> **Oneling:** **1/10** Translate to Dutch: We were hungry after the walk.
+> **Oneling:** **1 of 10**<br>
+> Translate to Dutch: We were hungry after the walk.
 
 - **Learn:** send it a word, an expression, a grammar rule or anything else, in your own words.
-- **Practise:** `/practice` gives you 10 tasks, new ones each time. The less you remember something, the sooner it comes back.
+- **Practice:** `/practice` gives you 10 tasks, new ones each time. The less you remember something, the sooner it comes back.
+- **Delete:** with the button below it, also if you send it again later. You can undo it.
 
 [Claude](https://platform.claude.com) writes the tasks and judges your answers.
 [FSRS](https://github.com/open-spaced-repetition/py-fsrs) decides what to practise, based on the forgetting curve.

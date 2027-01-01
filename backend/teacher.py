@@ -21,8 +21,10 @@ If there is nothing to learn in it, return none.
 
 name: what it is called, short. Write words and expressions in {LANGUAGE}, without mistakes and as in a dictionary,
 even if the message is in {KNOWN_LANGUAGE}.
-explanation: what to remember about it, in one or two sentences, and an example in {LANGUAGE} with its translation.
-If the message had a mistake, also say what was wrong.
+meaning: its translation in {KNOWN_LANGUAGE}, only a few words. For a grammar rule, what to do, in one short sentence.
+example: a short sentence in {LANGUAGE}
+example_translation: the same in {KNOWN_LANGUAGE}
+note: one short sentence, only if they need to know more, such as when to use it or what was wrong in their message. Usually empty.
 """
 
 WRITE_TASKS = f"""
@@ -39,7 +41,8 @@ A task has only one thing to do, contains everything needed to answer it, and do
 
 id: the id of the item
 task: what they read
-solution: a right answer, and why in a few words if it isn't obvious
+solution: a right answer, without anything else
+reason: why, in one short sentence. Empty if it's obvious.
 """
 
 JUDGE = f"""
@@ -52,14 +55,22 @@ grade:
 - easy: they know it very well, and wrote more than a word themselves
 Other mistakes, such as in spelling, don't change the grade.
 
-feedback: one to three sentences. If something is wrong, say what is right and why. Also correct the other mistakes.
-If all is right, a few words are enough.
+right_answer: their answer, with as few changes as possible to make everything in it right, also the other mistakes.
+If it's too far off, the solution. Empty if nothing is wrong.
+feedback: why it's wrong, in one short sentence, without repeating the right answer. If nothing is wrong, two or three words.
 """
 
 
 class Item(BaseModel):
     name: str
-    explanation: str
+    meaning: str
+    example: str
+    example_translation: str
+    note: str
+
+    @property
+    def explanation(self):
+        return "\n\n".join(part for part in [self.meaning, f"{self.example}\n{self.example_translation}", self.note] if part)
 
 
 class Items(BaseModel):
@@ -70,6 +81,7 @@ class Task(BaseModel):
     id: int
     task: str
     solution: str
+    reason: str
 
 
 class Tasks(BaseModel):
@@ -78,6 +90,7 @@ class Tasks(BaseModel):
 
 class Judgement(BaseModel):
     grade: Literal["forgot", "hard", "good", "easy"]
+    right_answer: str
     feedback: str
 
 

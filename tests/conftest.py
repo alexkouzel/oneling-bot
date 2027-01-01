@@ -37,14 +37,15 @@ class Claude:
         self.asked.append(message)
         if output_format is teacher.Items:
             names = [name for name in message.split(", ") if name != "hello"]
-            answer = teacher.Items(items=[teacher.Item(name=name, explanation=f"about <{name}>") for name in names])
+            answer = teacher.Items(items=[teacher.Item(name=name, meaning=f"<{name}>", example="Ja.", example_translation="Yes.", note="") for name in names])
         elif output_format is teacher.Tasks:
             answer = teacher.Tasks(tasks=[
-                teacher.Task(id=item["id"], task=f"task for {item['name']}", solution=f"solution for {item['name']}")
+                teacher.Task(id=item["id"], task=f"task for {item['name']}", solution=f"solution for {item['name']}", reason="")
                 for item in json.loads(message)
             ])
         else:
-            answer = teacher.Judgement(grade=json.loads(message)["answer"].split()[0], feedback="feedback")
+            grade = json.loads(message)["answer"].split()[0]
+            answer = teacher.Judgement(grade=grade, right_answer="" if grade == "good" else "answer", feedback="feedback")
         return type("Response", (), {"stop_reason": "end_turn", "parsed_output": answer})
 
 
@@ -113,6 +114,8 @@ class Telegram:
         if action == "sendMessage":
             result = self.message(given["chat_id"], given["text"])
             self.messages[result["message_id"]] = result
+        elif action == "deleteMessage":
+            self.messages.pop(given["message_id"], None)
         elif action.startswith("editMessage"):
             if given["message_id"] not in self.messages:
                 return 400, json.dumps({"ok": False, "error_code": 400, "description": "Bad Request: message to edit not found"}).encode()

@@ -1,6 +1,6 @@
 """What each user learns, and when to practise it. The only file that uses the database."""
 from fsrs import Card, Rating, Scheduler
-from sqlalchemy import BigInteger, UniqueConstraint, create_engine, delete, select, update
+from sqlalchemy import BigInteger, UniqueConstraint, create_engine, select, text, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
@@ -28,25 +28,30 @@ class Item(Base):
     explanation: Mapped[str]
     last_task: Mapped[str] = mapped_column(default="")
     card: Mapped[dict] = mapped_column(JSONB)  # where it is on the forgetting curve
+    deleted: Mapped[bool] = mapped_column(server_default="false")  # kept, so it can be undone
 
 
 def set_up():
     Base.metadata.create_all(engine)
+    with engine.begin() as db:  # create_all doesn't change tables that exist
+        db.execute(text("ALTER TABLE items ADD COLUMN IF NOT EXISTS deleted BOOLEAN NOT NULL DEFAULT false"))
 
 
 def save(user, name, explanation):
-    """An item that is already saved stays as it is."""
+    """If it's already saved, it keeps its progress."""
     with database.begin() as db:
         item = db.scalar(select(Item).filter_by(user_id=user, language=LANGUAGE, name=name))
         if not item:
-            item = Item(user_id=user, language=LANGUAGE, name=name, explanation=explanation, card=Card().to_dict())
+            item = Item(user_id=user, language=LANGUAGE, name=name, card=Card().to_dict())
             db.add(item)
+        item.explanation = explanation
+        item.deleted = False
     return item
 
 
 def to_practise(user, count):
     with database() as db:
-        items = select(Item).filter_by(user_id=user, language=LANGUAGE)
+        items = select(Item).filter_by(user_id=user, language=LANGUAGE, deleted=False)
         return db.scalars(items.order_by(Item.card["due"].astext).limit(count)).all()
 
 
@@ -57,9 +62,10 @@ def grade(user, item, grade, task):
         db.execute(update(Item).filter_by(id=item.id, user_id=user).values(card=card.to_dict(), last_task=task))
 
 
-def forget(user, item_id):
+def set_deleted(user, item_id, deleted):
+    """Returns the item, or nothing if it's someone else's."""
     with database.begin() as db:
-        db.execute(delete(Item).filter_by(id=item_id, user_id=user))
+        return db.scalar(update(Item).filter_by(id=item_id, user_id=user).values(deleted=deleted).returning(Item))
 
 
 def broken():
