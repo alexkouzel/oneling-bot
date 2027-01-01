@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import sys
@@ -29,12 +30,17 @@ class Claude:
     def __init__(self):
         self.down = False
         self.asked = []
+        self.busy = self.most_busy = 0
 
     async def parse(self, system, messages, output_format, **_):
         if self.down:
             raise anthropic.APIConnectionError(request=None)
         message = messages[0]["content"]
         self.asked.append(message)
+        self.busy += 1
+        self.most_busy = max(self.busy, self.most_busy)
+        await asyncio.sleep(0)  # lets other requests start
+        self.busy -= 1
         if output_format is teacher.Items:
             names = [name for name in message.split(", ") if name != "hello"]
             if teacher.SUGGEST in system:
@@ -43,14 +49,11 @@ class Claude:
                 teacher.Item(name=name, meanings=[teacher.Meaning(meaning=f"<{name}>", example="Ja.", example_translation="Yes.")], note="")
                 for name in names
             ])
-        elif output_format is teacher.Tasks:
-            answer = teacher.Tasks(tasks=[
-                teacher.Task(
-                    id=item["id"], ideas=[], task=f"task for {item['name']}", translation="<English>" if item["name"] == "gezellig" else "",
-                    solution=f"solution for {item['name']}", reason="",
-                )
-                for item in json.loads(message)
-            ])
+        elif output_format is teacher.Task:
+            name = json.loads(message)["name"]
+            answer = teacher.Task(
+                ideas=[], task=f"task for {name}", translation="<English>" if name == "gezellig" else "", solution=f"solution for {name}", reason="",
+            )
         else:
             grade = json.loads(message)["answer"].split()[0]
             good = grade == "good"

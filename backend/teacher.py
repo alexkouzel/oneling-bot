@@ -1,4 +1,5 @@
 """Asks Claude to understand what to learn, write tasks and judge answers."""
+import asyncio
 import json
 import random
 from typing import Literal
@@ -51,26 +52,28 @@ ANGLES = [  # with a topic, they lead to less obvious ideas
     "who pays the price", "a small detail with a big story", "what experts disagree about",
 ]
 
-WRITE_TASKS = f"""
-Write one task for each item you get. They answer it by typing one or two sentences at most.
+KINDS = [
+    "give an opinion", "answer a question", "finish a thought", "say what a sentence means", "translate a sentence worth reading",
+    "correct a mistake in a sentence", "say if a statement is true, and why they think so",
+]
 
-Each item has a topic and an angle. First write down three different ideas that combine them: a specific event, person, rule or dilemma.
-Use the one that fewest people know and that makes them curious. Change the topic or angle if the item doesn't fit.
+WRITE_TASK = f"""
+Write a task for the item you get. They answer it by typing one or two sentences at most.
+
+The item has a kind of task, a topic and an angle. First write down three different ideas that combine them:
+a specific event, person, rule or dilemma.
+Use the one that fewest people know and that makes them curious. Change the kind, topic or angle if it doesn't fit the item.
 Only use facts you are sure about. No cliches that everyone has heard, no sayings, and no textbook sentences.
 
-Choose a kind of task that fits: give an opinion, answer a question, finish a thought, say what a sentence means,
-translate a sentence worth reading, correct a mistake in it, or say if a statement is true and why they think so.
-Such a statement is sometimes false, but always believable.
-Use different kinds in one practice, and another kind and topic than in last_task.
-
-To answer, they have to understand or use the item. If it has several meanings, use one, and another than in last_task.
+A statement that may be true is sometimes false, but always believable.
+To answer, they have to understand or use the item. If it has several meanings, use one.
+Write something else than last_task, and about another meaning.
 Keep it short: one or two short sentences together, without an introduction. Only one thing to do, and clear what it is.
 Use {KNOWN_LANGUAGE} only for a sentence to translate into {LANGUAGE}.
 They must not need to know anything about the topic. Don't give the answer away. Stay neutral in politics.
 
 remembered_days says how well they know it. Below 3, let them recognise or complete it. The higher it is, the more they write themselves.
 
-id: the id of the item
 ideas: the three ideas, a few words each
 task: what they read
 translation: the task in {KNOWN_LANGUAGE}, but with the item still in {LANGUAGE}, so it doesn't give away what it means.
@@ -123,16 +126,11 @@ class Items(BaseModel):
 
 
 class Task(BaseModel):
-    id: int
     ideas: list[str]
     task: str
     translation: str
     solution: str
     reason: str
-
-
-class Tasks(BaseModel):
-    tasks: list[Task]
 
 
 class Judgement(BaseModel):
@@ -171,21 +169,21 @@ async def suggest(names):
 
 
 async def write_tasks(items):
-    """Returns pairs of an item and its task."""
-    message = json.dumps([
-        {
-            "id": item.id,
-            "name": item.name,
-            "explanation": item.explanation,
-            "remembered_days": round(item.card["stability"] or 0),
-            "last_task": item.last_task,
-            "topic": random.choice(TOPICS),
-            "angle": random.choice(ANGLES),
-        }
-        for item in items
-    ], ensure_ascii=False)
-    tasks = {task.id: task for task in (await ask(WRITE_TASKS, message, Tasks)).tasks}
-    return [(item, tasks[item.id]) for item in items if item.id in tasks]
+    """All at the same time, because that is much faster. Returns pairs of an item and its task."""
+    return list(zip(items, await asyncio.gather(*[write_task(item) for item in items])))
+
+
+async def write_task(item):
+    message = {
+        "name": item.name,
+        "explanation": item.explanation,
+        "remembered_days": round(item.card["stability"] or 0),
+        "last_task": item.last_task,
+        "kind": random.choice(KINDS),
+        "topic": random.choice(TOPICS),
+        "angle": random.choice(ANGLES),
+    }
+    return await ask(WRITE_TASK, json.dumps(message, ensure_ascii=False), Task)
 
 
 async def judge(item, task, answer):

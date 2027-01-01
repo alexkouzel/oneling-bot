@@ -103,10 +103,12 @@ async def practise(update, context):
         await send(update, "Nothing to practice yet. Send me something you want to learn, or /suggest.")
         return
     waiting = await send(update, "One moment, I'm writing your tasks.")
-    context.user_data["practice"] = Practice(await teacher.write_tasks(items))
+    try:
+        context.user_data["practice"] = Practice(await teacher.write_tasks(items))
+    finally:
+        with suppress(BadRequest):  # already deleted
+            await waiting.delete()
     context.user_data["graded"] = {}
-    with suppress(BadRequest):  # already deleted
-        await waiting.delete()
     await show_task(update, context)
 
 

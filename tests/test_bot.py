@@ -282,13 +282,33 @@ async def test_an_answer_can_be_sent_again_if_claude_fails(chat, claude):
 
 
 @runs
+async def test_tasks_are_written_at_the_same_time(chat, claude):
+    me = chat()
+    await me.write("a, b, c")
+    await me.write("/practice")
+    assert claude.most_busy == 3
+
+
+@runs
+async def test_practice_does_not_start_if_claude_fails(chat, claude):
+    me = chat()
+    await me.write("a, b")
+    claude.down = True
+    await me.write("/practice")
+    assert "try again" in me.texts[-1] and not any("One moment" in text for text in me.texts)
+    claude.down = False
+    await me.write("c")
+    assert "c" in names()
+
+
+@runs
 async def test_the_next_task_knows_the_last_one(chat, claude):
     me = chat()
     await me.write("a")
     for _ in range(2):
         await me.write("/practice")
         await me.write("good answer")
-    first, second = [json.loads(message)[0] for message in claude.asked if message.startswith("[")]
+    first, second = [json.loads(message) for message in claude.asked if "last_task" in message]
     assert (first["last_task"], first["remembered_days"]) == ("", 0)
     assert second["last_task"] == "task for a" and second["remembered_days"] > 0
 
