@@ -6,13 +6,13 @@ from typing import Literal
 import anthropic
 from pydantic import BaseModel
 
-from settings import KNOWN_LANGUAGE, LANGUAGE, MODEL
+from settings import KNOWN_LANGUAGE, LANGUAGE, LEVEL, MODEL
 
 claude = anthropic.AsyncAnthropic(timeout=120)
 failed = False
 
-TEACHER = f"""You teach {LANGUAGE} to someone who speaks {KNOWN_LANGUAGE}, in a chat.
-Write everything in simple {LANGUAGE}, with common words and short sentences, unless {KNOWN_LANGUAGE} is asked for below.
+TEACHER = f"""You teach {LANGUAGE} to someone who speaks {KNOWN_LANGUAGE}, in a chat. Their level is {LEVEL}.
+Write everything in {LANGUAGE} they understand at that level, unless {KNOWN_LANGUAGE} is asked for below.
 Be brief and friendly, and write plain text without formatting.
 """
 
