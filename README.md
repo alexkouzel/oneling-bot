@@ -34,7 +34,7 @@ You need Docker.
    ANTHROPIC_API_KEY=...
    LANGUAGE=Dutch
    KNOWN_LANGUAGE=English
-   LEVEL=A2
+   LEVEL=B1
    ```
 4. Start it with `make run`.
 
@@ -43,7 +43,7 @@ You need Docker.
 | `TELEGRAM_USERS` | | IDs of who may use it, such as `123,456`. Everyone else is ignored |
 | `LANGUAGE` | `Dutch` | what you learn |
 | `KNOWN_LANGUAGE` | `English` | what you already speak |
-| `LEVEL` | `between A2 and B1` | how well you know it, in your own words |
+| `LEVEL` | `B1` | how well you know it |
 | `TASKS` | `10` | in one practice |
 | `MODEL` | `claude-opus-5-6` | a cheaper one is `claude-haiku-5-5` |
 
