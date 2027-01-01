@@ -46,7 +46,7 @@ async def start(update, context):
     await send(
         update,
         f"Hi! Send me anything you want to learn in {LANGUAGE}: a word, an expression or a grammar rule.\n\n"
-        "When you have time, /practice.",
+        "No idea? /suggest gives you something new. When you have time, /practice.",
     )
 
 
@@ -66,10 +66,21 @@ def item_message(item):
 async def learn(update):
     await update.effective_chat.send_action(ChatAction.TYPING)
     items = await teacher.understand(update.message.text)
-    for item in items:
-        await send(update, *item_message(memory.save(update.effective_user.id, item.name, item.explanation)))
+    await save(update, items)
     if not items:
         await send(update, "I found nothing to learn in this. Can you say it differently?")
+
+
+async def suggest(update, context):
+    if "practice" in context.user_data:
+        await stop(update, context)
+    await update.effective_chat.send_action(ChatAction.TYPING)
+    await save(update, await teacher.suggest(memory.names(update.effective_user.id)))
+
+
+async def save(update, items):
+    for item in items:
+        await send(update, *item_message(memory.save(update.effective_user.id, item.name, item.explanation)))
 
 
 async def delete_or_undo(update, item_id, deleted):
@@ -89,7 +100,7 @@ async def practise(update, context):
         await edit(practice.message, task_text(practice))
     items = memory.to_practise(update.effective_user.id, TASKS)
     if not items:
-        await send(update, "Nothing to practice yet. Send me something you want to learn.")
+        await send(update, "Nothing to practice yet. Send me something you want to learn, or /suggest.")
         return
     waiting = await send(update, "One moment, I'm writing your tasks.")
     context.user_data["practice"] = Practice(await teacher.write_tasks(items))
@@ -214,7 +225,7 @@ async def report(update, context):
 
 
 async def add_menu(app):
-    await app.bot.set_my_commands([("practice", "Practice what you learn")])
+    await app.bot.set_my_commands([("practice", "Practice what you learn"), ("suggest", "Get something new to learn")])
 
 
 def create():
@@ -223,6 +234,7 @@ def create():
     app = Application.builder().token(TELEGRAM_BOT_TOKEN).request(request).post_init(add_menu).build()
     app.add_handler(CommandHandler("start", start, users))
     app.add_handler(CommandHandler("practice", practise, users & filters.UpdateType.MESSAGE))
+    app.add_handler(CommandHandler("suggest", suggest, users & filters.UpdateType.MESSAGE))
     app.add_handler(MessageHandler(users & filters.UpdateType.MESSAGE & filters.TEXT & ~filters.COMMAND, learn_or_answer))
     app.add_handler(CallbackQueryHandler(press))
     app.add_error_handler(report)

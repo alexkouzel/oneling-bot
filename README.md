@@ -17,6 +17,7 @@ A Telegram bot that helps you learn a language. It remembers what you want to le
 > Kun je goed nadenken als je honger hebt? Waarom wel of niet?
 
 - **Learn:** send it a word, an expression, a grammar rule or anything else, in your own words.
+- **No idea?** `/suggest` gives you five new things at your level.
 - **Practice:** `/practice` gives you 10 tasks, new ones each time. The less you remember something, the sooner it comes back.
 - **Delete:** with the button below it, also if you send it again later. You can undo it.
 

@@ -37,6 +37,8 @@ class Claude:
         self.asked.append(message)
         if output_format is teacher.Items:
             names = [name for name in message.split(", ") if name != "hello"]
+            if teacher.SUGGEST in system:
+                names = ["gezellig", "omdat", "fiets"]
             answer = teacher.Items(items=[teacher.Item(name=name, meaning=f"<{name}>", example="Ja.", example_translation="Yes.", note="") for name in names])
         elif output_format is teacher.Tasks:
             answer = teacher.Tasks(tasks=[

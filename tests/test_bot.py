@@ -30,6 +30,29 @@ async def test_what_i_send_is_saved(chat, claude):
 
 
 @runs
+async def test_suggest(chat, claude):
+    me = chat()
+    await me.write("gezellig, omdat")
+    await me.press("Delete", me.messages[0])
+    await me.write("/suggest")
+    assert json.loads(claude.asked[-1]) == ["gezellig", "omdat"]
+    assert names() == ["omdat", "fiets"]  # what I deleted doesn't come back
+    assert "Delete" in me.buttons(me.messages[-1])
+
+
+@runs
+async def test_suggest_ends_practice(chat, claude):
+    me = chat()
+    await me.write("a, b")
+    await me.write("/practice")
+    await me.write("good answer")
+    await me.write("/suggest")
+    assert any(text.startswith("Done: 1 of 1") for text in me.texts)
+    await me.write("c")
+    assert "c" in names()
+
+
+@runs
 async def test_sending_it_again_keeps_the_progress(chat, claude):
     me = chat()
     await me.write("gezellig")

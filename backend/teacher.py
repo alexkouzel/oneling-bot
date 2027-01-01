@@ -20,7 +20,15 @@ UNDERSTAND = f"""
 You get a message about what they want to learn: a word, an expression, a grammar rule or anything else about {LANGUAGE}.
 Usually that is one item. Return several only if they clearly are separate, such as a list of words.
 If there is nothing to learn in it, return none.
+"""
 
+SUGGEST = f"""
+Suggest five things to learn that are useful at their level and that native speakers often use:
+three words, an expression and a grammar rule, in any order. Not the most obvious ones, and different from each other.
+You get the names of what they already have. Suggest nothing that is the same or almost the same.
+"""
+
+ITEMS = f"""
 name: what it is called, short. Write words and expressions in {LANGUAGE}, without mistakes and as in a dictionary,
 even if the message is in {KNOWN_LANGUAGE}.
 meaning: its translation in {KNOWN_LANGUAGE}, only a few words. For a grammar rule, what to do, in one short sentence in {KNOWN_LANGUAGE}.
@@ -140,7 +148,12 @@ async def ask(instructions, message, answer):
 
 
 async def understand(message):
-    return (await ask(UNDERSTAND, message, Items)).items
+    return (await ask(UNDERSTAND + ITEMS, message, Items)).items
+
+
+async def suggest(names):
+    items = (await ask(SUGGEST + ITEMS, json.dumps(names, ensure_ascii=False), Items)).items
+    return [item for item in items if item.name not in names]
 
 
 async def write_tasks(items):

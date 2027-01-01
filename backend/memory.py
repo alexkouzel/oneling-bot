@@ -49,6 +49,12 @@ def save(user, name, explanation):
     return item
 
 
+def names(user):
+    """Also of what was deleted."""
+    with database() as db:
+        return db.scalars(select(Item.name).filter_by(user_id=user, language=LANGUAGE)).all()
+
+
 def to_practise(user, count):
     with database() as db:
         items = select(Item).filter_by(user_id=user, language=LANGUAGE, deleted=False)
