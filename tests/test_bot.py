@@ -111,7 +111,7 @@ async def test_practice(chat, claude):
     assert not any("One moment" in text for text in me.texts)
     assert me.texts[-1] == "<b>1 of 3</b>\ntask for a"
     await me.write("good answer")
-    assert me.texts[-2:] == ["✅ feedback", "<b>2 of 3</b>\ntask for b"]
+    assert me.texts[-2:] == ["✅ feedback\nreaction", "<b>2 of 3</b>\ntask for b"]
     await me.press("I don't know")
     assert me.texts[-2:] == ["❌ <b>solution for b</b>", "<b>3 of 3</b>\ntask for c"]
     await me.write("hard answer")

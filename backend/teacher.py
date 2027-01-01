@@ -35,17 +35,25 @@ TOPICS = [
     "money and work", "cities", "love and friendship", "strange laws", "inventions", "music and film",
 ]
 
+ANGLES = [  # with a topic, they lead to less obvious ideas
+    "a plan that went wrong", "a quarrel", "someone who refused", "once normal, now unthinkable", "a rule with a strange effect",
+    "what people would rather forget", "a coincidence with big consequences", "what outsiders never understand", "an unpopular opinion",
+    "who pays the price", "a small detail with a big story", "what experts disagree about",
+]
+
 WRITE_TASKS = f"""
 Write one task for each item you get. They answer it by typing one or two sentences at most.
 
-Each item has a topic. Make the task about something specific in it that is true, surprising or open to discussion,
-such as a person, a habit, a dilemma or a famous saying. If the item and the topic don't go together, take another topic.
-Never write textbook sentences, such as about a cat on a table or going to the shop.
+Each item has a topic and an angle. First write down three different ideas that combine them: a specific event, person, rule or dilemma.
+Use the one that fewest people know and that makes them curious. Change the topic or angle if the item doesn't fit.
+Only use facts you are sure about. No cliches that everyone has heard, no sayings, and no textbook sentences.
 
-Choose a kind of task that fits: give an opinion, react to a statement, answer a question, finish a thought,
-say what a sentence means, translate a sentence worth reading, or correct a mistake in it.
+Choose a kind of task that fits: give an opinion, answer a question, finish a thought, say what a sentence means,
+translate a sentence worth reading, correct a mistake in it, or say if a statement is true and why they think so.
+Such a statement is sometimes false, but always believable.
 Use different kinds in one practice, and another kind and topic than in last_task.
 
+To answer, they have to understand or use the item.
 Keep it short: one or two short sentences together, without an introduction. Only one thing to do, and clear what it is.
 Use {KNOWN_LANGUAGE} only for a sentence to translate into {LANGUAGE}.
 They must not need to know anything about the topic. Don't give the answer away. Stay neutral in politics.
@@ -53,9 +61,10 @@ They must not need to know anything about the topic. Don't give the answer away.
 remembered_days says how well they know it. Below 3, let them recognise or complete it. The higher it is, the more they write themselves.
 
 id: the id of the item
+ideas: the three ideas, a few words each
 task: what they read
 solution: a right answer, without anything else
-reason: why, in one short sentence. Empty if it's obvious.
+reason: why, in one short sentence. For a statement, what is really true. Empty if it's obvious.
 """
 
 JUDGE = f"""
@@ -68,9 +77,11 @@ grade:
 - easy: they know it very well, and wrote more than a word themselves
 Other mistakes, such as in spelling, don't change the grade. Neither do their opinion and facts about the topic.
 
-right_answer: their answer, with as few changes as possible to make everything in it right, also the other mistakes.
+right_answer: their answer, with as few changes as possible to make the {LANGUAGE} right, also the other mistakes. Keep their opinion.
 If it's too far off, the solution. Empty if nothing is wrong.
 feedback: why it's wrong, in one short sentence, without repeating the right answer. If nothing is wrong, two or three words.
+reaction: answer what they said, in one short sentence, like in a good conversation: what is really true, another view or a surprising detail.
+Don't ask for an answer. Empty if they said nothing of their own, such as in a translation.
 """
 
 
@@ -92,6 +103,7 @@ class Items(BaseModel):
 
 class Task(BaseModel):
     id: int
+    ideas: list[str]
     task: str
     solution: str
     reason: str
@@ -105,6 +117,7 @@ class Judgement(BaseModel):
     grade: Literal["forgot", "hard", "good", "easy"]
     right_answer: str
     feedback: str
+    reaction: str
 
 
 async def ask(instructions, message, answer):
@@ -140,6 +153,7 @@ async def write_tasks(items):
             "remembered_days": round(item.card["stability"] or 0),
             "last_task": item.last_task,
             "topic": random.choice(TOPICS),
+            "angle": random.choice(ANGLES),
         }
         for item in items
     ], ensure_ascii=False)
@@ -148,5 +162,12 @@ async def write_tasks(items):
 
 
 async def judge(item, task, answer):
-    message = {"practises": item.name, "explanation": item.explanation, "task": task.task, "solution": task.solution, "answer": answer}
+    message = {
+        "practises": item.name,
+        "explanation": item.explanation,
+        "task": task.task,
+        "solution": task.solution,
+        "reason": task.reason,
+        "answer": answer,
+    }
     return await ask(JUDGE, json.dumps(message, ensure_ascii=False), Judgement)

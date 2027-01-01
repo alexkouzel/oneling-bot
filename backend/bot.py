@@ -136,7 +136,7 @@ async def answer(update, context):
     await update.effective_chat.send_action(ChatAction.TYPING)
     item, task = practice.tasks[practice.number]
     judgement = await teacher.judge(item, task, update.message.text)
-    await show_result(update, context, judgement.grade, judgement.right_answer, judgement.feedback)
+    await show_result(update, context, judgement.grade, judgement.right_answer, f"{judgement.feedback}\n{judgement.reaction}".strip())
 
 
 async def show_result(update, context, grade, right_answer, feedback):

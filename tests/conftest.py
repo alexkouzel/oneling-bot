@@ -40,12 +40,12 @@ class Claude:
             answer = teacher.Items(items=[teacher.Item(name=name, meaning=f"<{name}>", example="Ja.", example_translation="Yes.", note="") for name in names])
         elif output_format is teacher.Tasks:
             answer = teacher.Tasks(tasks=[
-                teacher.Task(id=item["id"], task=f"task for {item['name']}", solution=f"solution for {item['name']}", reason="")
+                teacher.Task(id=item["id"], ideas=[], task=f"task for {item['name']}", solution=f"solution for {item['name']}", reason="")
                 for item in json.loads(message)
             ])
         else:
             grade = json.loads(message)["answer"].split()[0]
-            answer = teacher.Judgement(grade=grade, right_answer="" if grade == "good" else "answer", feedback="feedback")
+            answer = teacher.Judgement(grade=grade, right_answer="" if grade == "good" else "answer", feedback="feedback", reaction="reaction" if grade == "good" else "")
         return type("Response", (), {"stop_reason": "end_turn", "parsed_output": answer})
 
 
