@@ -9,12 +9,12 @@ A Telegram bot that helps you learn a language. It remembers what you want to le
 > Ik heb honger.<br>
 > I'm hungry.
 >
-> In Dutch, you "have" hunger.
+> In het Nederlands "heb" je honger.
 >
 > **You:** /practice
 >
 > **Oneling:** **1 of 10**<br>
-> Translate to Dutch: We were hungry after the walk.
+> Kun je goed nadenken als je honger hebt? Waarom wel of niet?
 
 - **Learn:** send it a word, an expression, a grammar rule or anything else, in your own words.
 - **Practice:** `/practice` gives you 10 tasks, new ones each time. The less you remember something, the sooner it comes back.

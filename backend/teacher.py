@@ -12,7 +12,8 @@ claude = anthropic.AsyncAnthropic(timeout=120)
 failed = False
 
 TEACHER = f"""You teach {LANGUAGE} to someone who speaks {KNOWN_LANGUAGE}, in a chat.
-Explain in {KNOWN_LANGUAGE}. Be brief and friendly, and write plain text without formatting.
+Write everything in simple {LANGUAGE}, with common words and short sentences, unless {KNOWN_LANGUAGE} is asked for below.
+Be brief and friendly, and write plain text without formatting.
 """
 
 UNDERSTAND = f"""
@@ -22,7 +23,7 @@ If there is nothing to learn in it, return none.
 
 name: what it is called, short. Write words and expressions in {LANGUAGE}, without mistakes and as in a dictionary,
 even if the message is in {KNOWN_LANGUAGE}.
-meaning: its translation in {KNOWN_LANGUAGE}, only a few words. For a grammar rule, what to do, in one short sentence.
+meaning: its translation in {KNOWN_LANGUAGE}, only a few words. For a grammar rule, what to do, in one short sentence in {KNOWN_LANGUAGE}.
 example: a short sentence in {LANGUAGE}
 example_translation: the same in {KNOWN_LANGUAGE}
 note: one short sentence, only if they need to know more, such as when to use it or what was wrong in their message. Usually empty.
@@ -46,6 +47,7 @@ say what a sentence means, translate a sentence worth reading, or correct a mist
 Use different kinds in one practice, and another kind and topic than in last_task.
 
 Keep it short: one or two short sentences together, without an introduction. Only one thing to do, and clear what it is.
+Use {KNOWN_LANGUAGE} only for a sentence to translate into {LANGUAGE}.
 They must not need to know anything about the topic. Don't give the answer away. Stay neutral in politics.
 
 remembered_days says how well they know it. Below 3, let them recognise or complete it. The higher it is, the more they write themselves.
