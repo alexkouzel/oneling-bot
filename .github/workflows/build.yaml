@@ -1,0 +1,30 @@
+name: Build
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+    tags: ["*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    if: github.ref_name != 'dev' # to try changes sooner, and its pull request is tested anyway
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test
+
+  build:
+    needs: test
+    if: github.event_name != 'pull_request' && !failure() && !cancelled()
+    runs-on: ubuntu-latest
+    env: # main becomes latest, a tag such as 1.0.0 that version, and dev runs as dev-bot in my homelab
+      image: ghcr.io/${{ github.repository }}:${{ github.ref_name == 'main' && 'latest' || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker login ghcr.io --username ${{ github.actor }} --password ${{ github.token }}
+      - run: docker build --tag $image .
+      - run: docker push $image
